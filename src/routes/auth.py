@@ -7,6 +7,12 @@ from src.schemas.user import UserCreate, UserResponse
 from src.repositories import user_repository
 from src.services.auth_service import hash_password
 
+from src.schemas.user import UserLogin
+from src.schemas.token import Token
+from src.services.auth_service import verify_password
+from src.services.token_service import create_access_token
+
+
 router = APIRouter(tags=["Authentication"])
 
 
@@ -43,3 +49,32 @@ def register_user(
 
     # 4. Return user details
     return new_user
+
+
+@router.post("/login", response_model=Token)
+def login_user(
+    credentials: UserLogin,
+    db: Session = Depends(get_db)
+):
+    user = user_repository.get_user_by_email(
+        db, credentials.email
+    )
+
+    if not user or not verify_password(
+        credentials.password,
+        user.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    access_token = create_access_token(
+        {"sub": str(user.id)}
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
