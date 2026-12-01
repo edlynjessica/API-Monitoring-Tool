@@ -30,3 +30,12 @@ def create_access_token(data: dict) -> str:
     )
 
     return token
+
+
+def decode_access_token(token: str) -> dict:
+    return jwt.decode(
+        token,
+        SECRET_KEY,
+        algorithms=[ALGORITHM]
+    )
+
