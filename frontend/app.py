@@ -12,47 +12,157 @@ st.set_page_config(
     layout="wide"
 )
 
+# ---------------- SESSION STATE ----------------
+
+if "access_token" not in st.session_state:
+    st.session_state["access_token"] = None
+
+
+# ---------------- API HELPER ----------------
 
 def api_request(method, path, **kwargs):
+    headers = kwargs.pop("headers", {})
+
+    token = st.session_state.get("access_token")
+
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
     try:
         response = requests.request(
             method,
             f"{API_BASE_URL}{path}",
+            headers=headers,
             timeout=15,
             **kwargs
         )
+
+        # Handle expired or invalid authenticated sessions
+        if response.status_code == 401 and token:
+            st.session_state["access_token"] = None
+            st.warning("Your session has expired. Please log in again.")
+            st.rerun()
+
         response.raise_for_status()
 
         if response.status_code == 204:
-            return None
+            return True
 
         return response.json()
+
+    except requests.HTTPError:
+        try:
+            detail = response.json().get("detail", "Request failed")
+        except ValueError:
+            detail = response.text
+
+        st.error(f"API request failed: {detail}")
+        return None
 
     except requests.RequestException as error:
         st.error(f"API request failed: {error}")
         return None
 
 
-# Header
-st.title("📡 API Monitoring Dashboard")
-st.caption("Monitor your endpoints, track availability and analyze response times.")
+# ---------------- BACKEND CONNECTION ----------------
 
-# Check backend connection
 health = api_request("GET", "/")
 
 if health is None:
     st.warning("Start your FastAPI backend before using the dashboard.")
     st.stop()
 
+
+# ---------------- AUTHENTICATION ----------------
+
+if not st.session_state["access_token"]:
+
+    st.title("📡 API Monitor")
+    st.caption("Sign in to monitor your APIs.")
+
+    login_tab, register_tab = st.tabs(["Login", "Register"])
+
+    # LOGIN
+
+    with login_tab:
+        with st.form("login_form"):
+
+            email = st.text_input("Email")
+            password = st.text_input("Password", type="password")
+
+            login_clicked = st.form_submit_button("Login")
+
+            if login_clicked:
+                if not email.strip() or not password:
+                    st.warning("Please enter your email and password.")
+
+                else:
+                    result = api_request(
+                        "POST",
+                        "/auth/login",
+                        json={
+                            "email": email.strip(),
+                            "password": password
+                        }
+                    )
+
+                    if result and "access_token" in result:
+                        st.session_state["access_token"] = result["access_token"]
+                        st.success("Login successful!")
+                        st.rerun()
+
+    # REGISTRATION
+
+    with register_tab:
+        with st.form("register_form"):
+
+            name = st.text_input("Name")
+            email = st.text_input("Email", key="register_email")
+            password = st.text_input(
+                "Password",
+                type="password",
+                key="register_password"
+            )
+
+            register_clicked = st.form_submit_button("Register")
+
+            if register_clicked:
+                if not name.strip() or not email.strip() or not password:
+                    st.warning("Please fill in all fields.")
+
+                else:
+                    result = api_request(
+                        "POST",
+                        "/auth/register",
+                        json={
+                            "name": name.strip(),
+                            "email": email.strip(),
+                            "password": password
+                        }
+                    )
+
+                    if result is not None:
+                        st.success("Registration successful! Please log in.")
+
+    # Stop dashboard execution until authenticated
+    st.stop()
+
+
+# ---------------- AUTHENTICATED DASHBOARD ----------------
+
 st.sidebar.success("Backend connected")
 st.sidebar.caption("FastAPI · PostgreSQL")
+
+if st.sidebar.button("Logout"):
+    st.session_state["access_token"] = None
+    st.rerun()
 
 page = st.sidebar.radio(
     "Navigation",
     ["Overview", "Endpoints", "Monitoring History"]
 )
 
-# Fetch endpoints
+# Fetch authenticated user's endpoints
 endpoints = api_request("GET", "/endpoints/")
 
 if endpoints is None:
@@ -61,7 +171,11 @@ if endpoints is None:
 
 # ---------------- OVERVIEW ----------------
 
+st.title("📡 API Monitoring Dashboard")
+st.caption("Monitor your endpoints, track availability and analyze response times.")
+
 if page == "Overview":
+
     st.subheader("Overview")
 
     all_checks = []
@@ -119,10 +233,8 @@ if page == "Overview":
             st.caption(endpoint["url"])
 
         with col2:
-            if st.button(
-                "Check Now",
-                key=f"check_{endpoint['id']}"
-            ):
+            if st.button("Check Now", key=f"check_{endpoint['id']}"):
+
                 result = api_request(
                     "POST",
                     f"/endpoints/{endpoint['id']}/checks"
@@ -130,8 +242,7 @@ if page == "Overview":
 
                 if result is not None:
                     st.success(
-                        f"Check completed! Status: "
-                        f"{result['status_code']}"
+                        f"Check completed! Status: {result['status_code']}"
                     )
                     st.rerun()
 
@@ -141,9 +252,11 @@ if page == "Overview":
 # ---------------- ENDPOINTS ----------------
 
 elif page == "Endpoints":
+
     st.subheader("Manage Endpoints")
 
     with st.form("add_endpoint"):
+
         name = st.text_input("Endpoint Name")
         url = st.text_input(
             "Endpoint URL",
@@ -155,6 +268,7 @@ elif page == "Endpoints":
         if submitted:
             if not name.strip() or not url.strip():
                 st.warning("Please enter both name and URL.")
+
             else:
                 result = api_request(
                     "POST",
@@ -184,16 +298,14 @@ elif page == "Endpoints":
             st.caption(f"Endpoint ID: {endpoint['id']}")
 
         with col2:
-            if st.button(
-                "Delete",
-                key=f"delete_{endpoint['id']}"
-            ):
+            if st.button("Delete", key=f"delete_{endpoint['id']}"):
+
                 result = api_request(
                     "DELETE",
                     f"/endpoints/{endpoint['id']}"
                 )
 
-                if result is None:
+                if result is True:
                     st.success("Endpoint deleted!")
                     st.rerun()
 
@@ -203,10 +315,12 @@ elif page == "Endpoints":
 # ---------------- MONITORING HISTORY ----------------
 
 elif page == "Monitoring History":
+
     st.subheader("Monitoring History")
 
     if not endpoints:
         st.info("Add an endpoint before viewing its history.")
+
     else:
         endpoint_options = {
             f"{endpoint['name']} (ID: {endpoint['id']})":
@@ -227,6 +341,7 @@ elif page == "Monitoring History":
         )
 
         if checks:
+
             df = pd.DataFrame(checks)
 
             df["response_time_ms"] = pd.to_numeric(
@@ -241,6 +356,7 @@ elif page == "Monitoring History":
             chart_df = df.dropna(subset=["response_time_ms"])
 
             if not chart_df.empty:
+
                 fig = px.line(
                     chart_df.sort_values("checked_at"),
                     x="checked_at",
@@ -253,6 +369,7 @@ elif page == "Monitoring History":
                 )
 
                 st.plotly_chart(fig, use_container_width=True)
+
             else:
                 st.info("No response-time data available.")
 
