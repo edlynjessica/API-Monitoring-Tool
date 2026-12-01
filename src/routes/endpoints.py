@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from src.dependencies import get_db
+from src.dependencies import get_db, get_current_user
 from src.schemas.endpoint import EndpointCreate, EndpointResponse
 from src.repositories import endpoint_repository
 
@@ -11,8 +11,6 @@ router = APIRouter(
     tags=["Endpoints"]
 )
 
-DEFAULT_USER_ID = 80
-
 
 @router.post(
     "/",
@@ -21,11 +19,12 @@ DEFAULT_USER_ID = 80
 )
 def create_endpoint(
     endpoint_data: EndpointCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
 ):
     return endpoint_repository.create_endpoint(
         db=db,
-        user_id=DEFAULT_USER_ID,
+        user_id=current_user.id,
         name=endpoint_data.name,
         url=endpoint_data.url
     )
@@ -33,23 +32,26 @@ def create_endpoint(
 
 @router.get("/", response_model=list[EndpointResponse])
 def get_all_endpoints(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user= Depends(get_current_user)
+
 ):
     return endpoint_repository.get_all_endpoints(
         db=db,
-        user_id=DEFAULT_USER_ID
+        user_id=current_user.id
     )
 
 
 @router.get("/{endpoint_id}", response_model=EndpointResponse)
 def get_endpoint(
     endpoint_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user= Depends(get_current_user)
 ):
     endpoint = endpoint_repository.get_endpoint_by_id(
         db=db,
         endpoint_id=endpoint_id,
-        user_id=DEFAULT_USER_ID
+        user_id=current_user.id
     )
 
     if endpoint is None:
@@ -67,12 +69,13 @@ def get_endpoint(
 )
 def delete_endpoint(
     endpoint_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
     endpoint = endpoint_repository.get_endpoint_by_id(
         db=db,
         endpoint_id=endpoint_id,
-        user_id=DEFAULT_USER_ID
+        user_id=current_user.id
     )
 
     if endpoint is None:

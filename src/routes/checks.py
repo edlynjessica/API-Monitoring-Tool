@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from src.dependencies import get_db
+from src.dependencies import get_db, get_current_user
 from src.schemas.check import CheckResponse
 from src.repositories import endpoint_repository, check_repository
 from src.services import monitoring_service
@@ -12,8 +12,6 @@ router = APIRouter(
     tags=["Checks"]
 )
 
-DEFAULT_USER_ID = 80
-
 
 @router.post(
     "/{endpoint_id}/checks",
@@ -22,12 +20,13 @@ DEFAULT_USER_ID = 80
 )
 def trigger_check(
     endpoint_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
     endpoint = endpoint_repository.get_endpoint_by_id(
         db=db,
         endpoint_id=endpoint_id,
-        user_id=DEFAULT_USER_ID
+        user_id=current_user.id
     )
 
     if endpoint is None:
@@ -45,12 +44,13 @@ def trigger_check(
 )
 def get_check_history(
     endpoint_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
     endpoint = endpoint_repository.get_endpoint_by_id(
         db=db,
         endpoint_id=endpoint_id,
-        user_id=DEFAULT_USER_ID
+        user_id=current_user.id
     )
 
     if endpoint is None:
@@ -72,12 +72,13 @@ def get_check_history(
 def get_check(
     endpoint_id: int,
     check_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
 ):
     endpoint = endpoint_repository.get_endpoint_by_id(
         db=db,
         endpoint_id=endpoint_id,
-        user_id=DEFAULT_USER_ID
+        user_id=current_user.id
     )
 
     if endpoint is None:
