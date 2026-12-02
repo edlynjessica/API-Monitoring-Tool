@@ -24,17 +24,17 @@ def test_table_columns():
     inspector = inspect(engine)
 
     expected = {
-        "users": {"id", "name", "email"},
-        "endpoints": {"id", "user_id", "name", "url"},
-        "checks": {
-            "id",
-            "endpoint_id",
-            "status_code",
-            "response_time_ms",
-            "success",
-            "checked_at",
-        },
-    }
+    "users": {"id", "name", "email", "password_hash"},
+    "endpoints": {"id", "user_id", "name", "url"},
+    "checks": {
+        "id",
+        "endpoint_id",
+        "status_code",
+        "response_time_ms",
+        "success",
+        "checked_at",
+    },
+}
 
     for table, expected_columns in expected.items():
         actual_columns = {
