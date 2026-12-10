@@ -130,6 +130,8 @@ The application follows a layered backend architecture.
 
 The monitoring service uses HTTPX to send requests to registered external APIs and records the results through the repository layer.
 
+[![Architecture diagram of edlynjessica/api-monitoring-tool](https://gitdiagram.com/edlynjessica/api-monitoring-tool/diagram.png)](https://gitdiagram.com/edlynjessica/api-monitoring-tool?utm_source=readme&utm_medium=picture)
+
 ### Deployment Architecture
 
 ```text
