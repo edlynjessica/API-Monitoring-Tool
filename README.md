@@ -281,54 +281,16 @@ For local development, the backend base URL is `http://127.0.0.1:8000`.
 
 ## Database Design
 
-The application uses PostgreSQL with three main tables.
+The application uses PostgreSQL with three relational tables to manage users, API endpoints, and monitoring history.
 
-### Users
-
-Stores registered user information.
-
-| Column | Description |
-|---|---|
-| id | Primary key |
-| name | User name |
-| email | Unique email address |
-| password_hash | Bcrypt password hash |
-
-### Endpoints
-
-Stores API endpoints registered by users.
-
-| Column | Description |
-|---|---|
-| id | Primary key |
-| user_id | Foreign key referencing users |
-| name | Endpoint name |
-| url | API endpoint URL |
-
-### Checks
-
-Stores individual monitoring results.
-
-| Column | Description |
-|---|---|
-| id | Primary key |
-| endpoint_id | Foreign key referencing endpoints |
-| status_code | HTTP response status code |
-| response_time_ms | Response time in milliseconds |
-| success | Indicates whether the check succeeded |
-| checked_at | Timestamp of the check |
+![Database Schema](src/database-schema.png)
 
 ### Relationships
 
-```text
-Users (1) ───────── (*) Endpoints
-                            |
-                            |
-                            v
-                        Checks (*)
-```
+- **Users → Endpoints:** One user can register multiple API endpoints.
+- **Endpoints → Checks:** Each endpoint can have multiple monitoring records.
 
-A user can register multiple endpoints, and each endpoint can have multiple monitoring records.
+Both relationships use foreign keys with `ON DELETE CASCADE`.
 
 ## Getting Started
 
